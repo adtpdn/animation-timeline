@@ -1,0 +1,2018 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Animation Timeline Editor</title>
+    <style>
+        /* --- General Layout --- */
+        :root {
+            --bg-color-darkest: #202020;
+            --bg-color-dark: #2b2b2b;
+            --bg-color-medium: #3c3c3c;
+            --bg-color-light: #4a4a4a;
+            --text-color: #e0e0e0;
+            --text-color-muted: #999;
+            --primary-color: #4fc3f7;
+            --accent-green: #81c784;
+            --accent-orange: #ffb74d;
+            --accent-purple: #ba68c8;
+            --accent-red: #e57373;
+            --accent-grey: #90a4ae;
+            --keyframe-color: #ffd900;
+            --track-header-width: 170px;
+            --kf-track-label-width: 120px; 
+        }
+
+        body {
+            font-family: "SF Mono", "Consolas", "Menlo", "Courier New", monospace;
+            background-color: var(--bg-color-darkest);
+            color: var(--text-color);
+            margin: 0;
+            padding: 15px;
+            overflow: hidden;
+        }
+
+        h2, h3 {
+            border-bottom: 2px solid var(--bg-color-light);
+            padding-bottom: 5px;
+            color: var(--primary-color);
+            margin-top: 0;
+        }
+
+        /* --- Main Page Layout --- */
+        .page-container {
+            display: grid;
+            grid-template-columns: 1fr;
+            grid-template-rows: 1fr auto;
+            height: calc(100vh - 30px);
+            gap: 10px;
+            max-width: 100vw;
+            box-sizing: border-box;
+        }
+
+        .main-panel {
+            background-color: var(--bg-color-dark);
+            border-radius: 8px;
+            padding: 20px;
+            box-sizing: border-box;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            grid-row: 1;
+            min-width: 0; 
+        }
+        
+        /* Main Controls Layout */
+        .main-controls-grid {
+            display: grid;
+            grid-template-columns: auto 1fr auto;
+            gap: 15px;
+            align-items: center;
+            width: 100%;
+        }
+        
+        #project-controls, #standard-controls, #contextual-controls, .zoom-controls, #duration-controls {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        
+        #project-name {
+            background: var(--bg-color-darkest);
+            border: 1px solid var(--bg-color-light);
+            color: var(--text-color);
+            border-radius: 5px;
+            padding: 8px;
+            font-family: inherit;
+            font-size: 1.1em;
+            width: 150px;
+        }
+        
+        #contextual-controls {
+            justify-self: center;
+        }
+
+        #standard-zoom-wrapper {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            justify-self: end;
+        }
+        
+        .zoom-controls {
+             border-left: 2px solid var(--bg-color-light);
+             padding-left: 10px;
+        }
+        .zoom-controls .btn {
+            padding: 5px 10px;
+            font-size: 1.2rem;
+            line-height: 1;
+        }
+        
+        #duration-controls {
+            justify-self: start;
+        }
+        #duration-controls label {
+            font-size: 0.9em;
+            color: var(--text-color-muted);
+        }
+        #project-duration {
+            background: var(--bg-color-darkest);
+            border: 1px solid var(--bg-color-light);
+            color: var(--text-color);
+            border-radius: 5px;
+            padding: 8px;
+            width: 60px;
+            font-family: inherit;
+        }
+        #project-duration-set {
+            padding: 8px 12px;
+        }
+
+
+        /* --- Buttons & Forms --- */
+        .btn {
+            padding: 10px 15px;
+            border-radius: 5px;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background-color 0.2s;
+            color: #111;
+            font-family: inherit;
+            white-space: nowrap;
+        }
+        .btn-primary { background-color: var(--primary-color); }
+        .btn-primary:hover { background-color: #29b6f6; }
+        .btn-secondary { background-color: var(--accent-grey); }
+        .btn-secondary:hover { background-color: #78909c; }
+        .btn-danger { background-color: var(--accent-red); }
+        .btn-danger:hover { background-color: #ef5350; }
+        .btn-keyframe-add {
+            background-color: var(--keyframe-color);
+            color: #111;
+            padding: 10px 15px;
+            font-size: 0.9em;
+        }
+        .btn-prop-add {
+            background-color: var(--accent-green);
+            color: #111;
+            padding: 10px 15px;
+            font-size: 0.9em;
+        }
+        
+        .form-section {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .form-section-inline {
+            padding: 10px;
+            background: var(--bg-color-darkest);
+            border-radius: 4px;
+            margin-top: -5px;
+        }
+        .form-section label {
+            font-weight: bold;
+            font-size: 0.9em;
+            color: var(--text-color-muted);
+            margin-bottom: -5px;
+        }
+        .form-section input,
+        .form-section select {
+            width: 100%;
+            padding: 10px;
+            border-radius: 5px;
+            border: 1px solid var(--bg-color-light);
+            background-color: var(--bg-color-darkest);
+            color: var(--text-color);
+            box-sizing: border-box;
+            font-family: inherit;
+        }
+
+        /* --- Modal System --- */
+        .modal-backdrop {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-content {
+            background-color: var(--bg-color-dark);
+            border-radius: 8px;
+            padding: 25px;
+            width: 90%;
+            max-width: 600px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+            position: relative;
+        }
+        .modal-close-btn {
+            position: absolute;
+            top: 10px; right: 15px;
+            background: none; border: none;
+            color: var(--text-color-muted);
+            font-size: 1.5rem;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .modal-close-btn:hover { color: var(--text-color); }
+        .modal-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+            margin-top: 20px;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+        
+        #json-export-textarea {
+            width: 100%;
+            height: 300px;
+            background-color: var(--bg-color-darkest);
+            color: var(--text-color);
+            border: 1px solid var(--bg-color-light);
+            border-radius: 5px;
+            padding: 10px;
+            box-sizing: border-box;
+            font-family: inherit;
+        }
+
+        /* --- Timeline Visualizer --- */
+        #timeline-visualizer {
+            flex-grow: 1;
+            position: relative;
+            background-color: var(--bg-color-darkest);
+            border-radius: 5px;
+            border: 1px solid var(--bg-color-light);
+            overflow: auto;
+        }
+        
+        #timeline-ruler-wrapper {
+            position: sticky;
+            top: 0;
+            height: 30px;
+            z-index: 20;
+            display: flex;
+        }
+        #timeline-ruler-corner {
+            width: var(--track-header-width);
+            min-width: var(--track-header-width);
+            background-color: var(--bg-color-darkest);
+            border-bottom: 1px solid var(--bg-color-light);
+        }
+        #timeline-ruler {
+            position: relative;
+            height: 30px;
+            background-color: var(--bg-color-darkest);
+            border-bottom: 1px solid var(--bg-color-light);
+            box-sizing: border-box;
+        }
+        .time-marker {
+            position: absolute;
+            font-size: 0.8em;
+            color: var(--text-color-muted);
+            transform: translateX(-50%);
+            top: 10px;
+        }
+        .time-marker::before {
+            content: '';
+            position: absolute;
+            width: 1px;
+            background: var(--bg-color-medium);
+            top: -10px; left: 50%;
+            z-index: -1;
+        }
+        .major-marker::before { height: 100vh; }
+        .minor-marker { font-size: 0.7em; color: #666; }
+        .minor-marker::before { height: 5px; top: -5px; background: #555; }
+
+        #timeline-tracks-container {
+            position: relative;
+            height: auto;
+            min-height: 100%;
+        }
+        
+        .timeline-track {
+            display: flex;
+            border-bottom: 1px solid var(--bg-color-light);
+            background-color: var(--bg-color-dark);
+        }
+        
+        .track-header {
+            width: var(--track-header-width);
+            min-width: var(--track-header-width);
+            padding: 10px;
+            background-color: var(--bg-color-medium);
+            font-weight: bold;
+            font-size: 0.9em;
+            border-right: 1px solid var(--bg-color-light);
+            position: sticky;
+            left: 0;
+            z-index: 15;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-sizing: border-box;
+            cursor: pointer;
+        }
+        .track-header.selected {
+            background-color: var(--primary-color);
+            color: #111;
+        }
+        
+        .track-body {
+            position: relative;
+            flex-grow: 1;
+            height: auto;
+            min-height: 40px;
+            cursor: pointer; 
+        }
+
+        .timeline-node-clip {
+            position: absolute;
+            height: 25px;
+            background-color: var(--primary-color);
+            border-radius: 4px;
+            border: 1px solid #000;
+            color: #111;
+            font-size: 0.9em;
+            font-weight: bold;
+            white-space: nowrap;
+            box-sizing: border-box;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+            cursor: pointer;
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            padding: 0 8px;
+            top: 8px;
+            overflow: hidden; /* Added this */
+            text-overflow: ellipsis; /* Added this */
+        }
+        
+        .timeline-node-clip.selected {
+            border: 2px solid var(--primary-color);
+            box-shadow: 0 0 10px var(--primary-color);
+            z-index: 12;
+        }
+
+        /* Colors based on type */
+        .mod-type-Camera { background-color: var(--primary-color); }
+        .mod-type-Object { background-color: var(--accent-green); }
+        .mod-type-ParticleVFX { background-color: var(--accent-orange); }
+        .mod-type-ObjectAnimation { background-color: var(--accent-purple); }
+        .mod-type-Timescale { background-color: var(--accent-red); }
+        /* Custom nodes */
+        .mod-type-Custom { background-color: var(--accent-grey); }
+        [class*="mod-type-"]:not(.mod-type-Camera):not(.mod-type-Object):not(.mod-type-ParticleVFX):not(.mod-type-ObjectAnimation):not(.mod-type-Timescale):not(.mod-type-Custom) {
+            background-color: var(--accent-grey);
+        }
+
+        
+        /* --- Keyframe Editor Panel --- */
+        
+        #keyframe-editor-panel {
+            grid-row: 2;
+            background-color: var(--bg-color-dark);
+            border-radius: 8px;
+            padding: 15px;
+            box-sizing: border-box;
+            position: relative;
+            max-height: 300px;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+        
+        #kf-panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            border-bottom: 1px solid var(--bg-color-light);
+            padding-bottom: 10px;
+            margin-bottom: 5px;
+            flex-shrink: 0;
+            gap: 15px;
+        }
+        #kf-header-left {
+            flex-grow: 1;
+        }
+        #kf-panel-title {
+            border: none;
+            padding: 0;
+            margin: 0;
+            color: var(--primary-color);
+        }
+        #kf-info-bar {
+            font-size: 0.9em;
+            color: var(--text-color-muted);
+            margin-top: 5px;
+            height: 1.2em;
+        }
+        #kf-header-right {
+            display: flex;
+            gap: 10px;
+            flex-shrink: 0;
+        }
+        
+        #kf-scroll-container {
+            flex-grow: 1;
+            overflow: auto;
+            cursor: pointer;
+        }
+
+        #kf-content-wrapper {
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        .kf-ruler-row {
+            display: flex;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            background-color: var(--bg-color-dark);
+        }
+        
+        .kf-corner {
+            width: var(--kf-track-label-width);
+            min-width: var(--kf-track-label-width);
+            border-bottom: 1px solid var(--bg-color-light);
+            box-sizing: border-box;
+            height: 25px;
+        }
+        
+        #kf-ruler-body {
+            position: relative;
+            height: 25px;
+            border-bottom: 1px solid var(--bg-color-light);
+            box-sizing: border-box;
+            flex-grow: 1;
+        }
+        
+        #kf-tracks-container {
+            position: relative;
+            user-select: none; /* Disable text selection */
+        }
+        
+        .kf-track-row {
+            display: flex;
+            height: 25px;
+            border-bottom: 1px solid var(--bg-color-medium);
+        }
+        
+        .kf-track-label {
+            width: var(--kf-track-label-width);
+            min-width: var(--kf-track-label-width);
+            position: sticky;
+            left: 0;
+            z-index: 5;
+            background: var(--bg-color-dark);
+            padding: 5px 5px 5px 10px;
+            color: var(--text-color-muted);
+            font-size: 0.8em;
+            box-sizing: border-box;
+            border-right: 1px solid var(--bg-color-medium);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+        }
+        .kf-track-label.selected {
+            background-color: var(--bg-color-light);
+            color: var(--primary-color);
+        }
+        
+        .btn-delete-prop {
+            background: none;
+            border: none;
+            color: var(--text-color-muted);
+            border-radius: 3px;
+            width: 16px;
+            height: 16px;
+            line-height: 16px;
+            text-align: center;
+            font-weight: bold;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .btn-delete-prop:hover {
+            background: var(--accent-red);
+            color: #111;
+        }
+        
+        .kf-track-timeline {
+            position: relative;
+            flex-grow: 1;
+            cursor: pointer;
+        }
+        
+        .kf-marker {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            border: 1px solid #333;
+            transform: translateX(-50%) translateY(-50%) rotate(45deg);
+            top: 50%;
+            z-index: 6;
+            cursor: pointer;
+        }
+        .kf-marker.type-float { background-color: var(--accent-green); }
+        .kf-marker.type-integer { background-color: var(--accent-orange); }
+        .kf-marker.type-string { background-color: var(--accent-purple); }
+        .kf-marker.type-boolean { background-color: var(--accent-red); }
+
+        .kf-marker:hover {
+            transform: translateX(-50%) translateY(-50%) rotate(45deg) scale(1.2);
+            background: #fff;
+        }
+        .kf-marker.selected {
+            background: var(--primary-color);
+            transform: translateX(-50%) translateY(-50%) rotate(45deg) scale(1.2);
+        }
+        
+    </style>
+</head>
+<body>
+
+    <div class="page-container">
+
+        <div class="main-panel">
+            
+            <div class="main-controls-grid">
+                <div id="project-controls">
+                    <input type="text" id="project-name" value="Untitled Timeline">
+                    <button id="btn-new-project" class="btn btn-secondary">New Project</button>
+                    <button id="btn-save-json" class="btn btn-primary">Save JSON</button>
+                    <button id="btn-load-json" class="btn btn-secondary">Load JSON</button>
+                    <button id="btn-show-json" class="btn btn-secondary">Show JSON</button>
+                    <input type="file" id="load-json-input" class="hidden" accept=".json">
+                </div>
+                
+                <div id="duration-controls">
+                    <label for="project-duration">Duration:</label>
+                    <input type="number" id="project-duration" min="1" step="1" placeholder="auto">
+                    <button id="project-duration-set" class="btn btn-secondary">Set</button>
+                </div>
+                
+                <div id="standard-zoom-wrapper">
+                    <div id="contextual-controls">
+                        <button id="btn-edit-track" class="btn btn-primary hidden">Edit Track</button>
+                        <button id="btn-edit-node" class="btn btn-primary hidden">Edit Node</button>
+                    </div>
+                    <div id="standard-controls">
+                        <button id="btn-add-track" class="btn btn-secondary">Add Track</button>
+                        <button id="btn-add-node" class="btn btn-primary">Add Node</button>
+                    </div>
+                    <div class="zoom-controls">
+                        <button id="btn-zoom-out" class="btn btn-secondary">-</button>
+                        <button id="btn-zoom-in" class="btn btn-secondary">+</button>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="timeline-visualizer">
+                <div id="timeline-ruler-wrapper">
+                    <div id="timeline-ruler-corner"></div>
+                    <div id="timeline-ruler"></div>
+                </div>
+                <div id="timeline-tracks-container">
+                    <!-- Tracks will be rendered here by JavaScript -->
+                </div>
+            </div>
+
+        </div>
+        
+        <div id="keyframe-editor-panel" class="hidden">
+            <div id="kf-panel-header">
+                <div id="kf-header-left">
+                    <h3 id="kf-panel-title">Keyframe Editor</h3>
+                    <div id="kf-info-bar"></div>
+                </div>
+                <div id="kf-header-right">
+                    <button id="btn-edit-keyframe" class="btn btn-primary hidden">Edit Keyframe</button> 
+                    <button id="btn-edit-property" class="btn btn-secondary hidden">Edit Property</button>
+                    <button id="btn-add-property" class="btn btn-prop-add">Add Property</button>
+                    <button id="btn-add-keyframe" class="btn btn-keyframe-add">Add Keyframe</button>
+                    <button class="modal-close-btn" id="btn-close-kf-panel" style="position: static; transform: none;">&times;</button>
+                </div>
+            </div>
+            
+            <div id="kf-scroll-container">
+                <div id="kf-content-wrapper">
+                    <div class="kf-ruler-row">
+                        <div class="kf-corner"></div>
+                        <div id="kf-ruler-body"></div>
+                    </div>
+                    <div id="kf-tracks-container">
+                        <!-- Keyframe tracks will be rendered here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div id="modal-backdrop" class="modal-backdrop hidden">
+        <div id="modal-content" class="modal-content">
+            <!-- Modal content will be injected here -->
+        </div>
+    </div>
+
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+
+            // --- Config ---
+            let pixelsPerSecond = 100;
+            const TRACK_HEADER_WIDTH = 170;
+            const KF_TRACK_LABEL_WIDTH = 120;
+            let manualProjectDuration = 15; // Default project duration
+            let projectName = "Sci-Fi Scene";
+
+            // --- **NEW** DATA MODEL ---
+            // This is the dummy data that should load on start
+            let timelineData = [
+                {
+                    id: 1,
+                    trackName: "Main Camera",
+                    nodes: [
+                        { id: 101, name: "Fly-through", type: "Camera", startTime: 0.00, endTime: 10.00, 
+                          data: { properties: [
+                              { name: "Position.X", type: "float", keys: [ { time: 0.0, value: -50 }, { time: 8.0, value: 100 } ] },
+                              { name: "Position.Y", type: "float", keys: [ { time: 0.0, value: 5 } ] },
+                              { name: "Position.Z", type: "float", keys: [ { time: 0.0, value: 10 }, { time: 8.0, value: 15 } ] },
+                              { name: "Rotation.X", type: "float", keys: [] }, { name: "Rotation.Y", type: "float", keys: [] }, { name: "Rotation.Z", type: "float", keys: [] },
+                              { name: "FOV", type: "integer", keys: [ { time: 0.0, value: 60 }, { time: 5.0, value: 75 } ] }
+                          ] } 
+                        },
+                        { id: 102, name: "Close-up Sign", type: "Camera", startTime: 10.00, endTime: 15.00, 
+                          data: { properties: [
+                              { name: "Position.X", type: "float", keys: [ { time: 10.0, value: 100 } ] },
+                              { name: "Position.Y", type: "float", keys: [ { time: 10.0, value: 8 } ] },
+                              { name: "Position.Z", type: "float", keys: [ { time: 10.0, value: 15 } ] },
+                              { name: "Rotation.X", type: "float", keys: [] }, { name: "Rotation.Y", type: "float", keys: [] }, { name: "Rotation.Z", type: "float", keys: [] },
+                              { name: "FOV", type: "integer", keys: [ { time: 10.0, value: 75 }, { time: 11.0, value: 40 } ] }
+                          ] } 
+                        }
+                    ]
+                },
+                {
+                    id: 2,
+                    trackName: "Actor: Kaito",
+                    nodes: [
+                        { 
+                            id: 201, 
+                            name: "Walk", 
+                            type: "Object", 
+                            startTime: 2.00, 
+                            endTime: 12.00, 
+                            data: { properties: [
+                                { name: "Position.X", type: "float", keys: [ { time: 2.0, value: -20 }, { time: 10.0, value: 80 } ] },
+                                { name: "Position.Y", type: "float", keys: [ { time: 2.0, value: 0 } ] },
+                                { name: "Position.Z", type: "float", keys: [ { time: 2.0, value: 12 } ] },
+                                { name: "Rotation.X", type: "float", keys: [] },
+                                { name: "Rotation.Y", type: "float", keys: [ { time: 2.0, value: 90 } ] },
+                                { name: "Rotation.Z", type: "float", keys: [] }
+                            ]}
+                        },
+                        { 
+                            id: 202, 
+                            name: "Look at Sign", 
+                            type: "Object", 
+                            startTime: 10.00, 
+                            endTime: 15.00, 
+                            data: { properties: [
+                                { name: "Position.X", type: "float", keys: [ { time: 10.0, value: 80 } ] },
+                                { name: "Position.Y", type: "float", keys: [ { time: 10.0, value: 0 } ] },
+                                { name: "Position.Z", type: "float", keys: [ { time: 10.0, value: 12 } ] },
+                                { name: "Rotation.X", type: "float", keys: [] },
+                                { name: "Rotation.Y", type: "float", keys: [ { time: 10.0, value: 90 }, { time: 11.5, value: 135 } ] },
+                                { name: "Rotation.Z", type: "float", keys: [] }
+                            ]}
+                        }
+                    ]
+                },
+                {
+                    id: 3,
+                    trackName: "FX",
+                    nodes: [
+                        { id: 301, name: "Rain", type: "ParticleVFX", startTime: 0.0, endTime: 15.0, 
+                          data: { properties: [
+                              { name: "Position.X", type: "float", keys: [] }, { name: "Position.Y", type: "float", keys: [] }, { name: "Position.Z", type: "float", keys: [] },
+                              { name: "Rotation.X", type: "float", keys: [] }, { name: "Rotation.Y", type: "float", keys: [] }, { name: "Rotation.Z", type: "float", keys: [] },
+                              { name: "Intensity", type: "integer", keys: [ { time: 0.0, value: 100 }, { time: 15.0, value: 100 } ] },
+                              { name: "Enabled", type: "boolean", keys: [ { time: 0.0, value: true } ] }
+                          ] } 
+                        },
+                        { id: 302, name: "Neon Sign Flicker", type: "ObjectAnimation", startTime: 9.0, endTime: 15.0, 
+                          data: { properties: [
+                              { name: "ClipName", type: "string", keys: [ { time: 9.0, value: "flicker_anim" } ] },
+                              { name: "Target", type: "string", keys: [ { time: 9.0, value: "Noodle_Sign" } ] },
+                              { name: "Message", type: "string", keys: [ { time: 9.0, value: "Open" }, { time: 9.5, value: "O en" }, { time: 10.0, value: "Open" }, { time: 12.0, value: "Cl sed" }, { time: 12.2, value: "Closed" } ] }
+                          ] } 
+                        },
+                    ]
+                }
+            ];
+            
+            // --- Selection State ---
+            let selectedTrackId = null;
+            let selectedNodeInfo = { trackId: null, nodeId: null };
+            let selectedPropertyInfo = { node: null, propIndex: null };
+            let selectedKeyframeInfo = null;
+
+            // --- DOM References ---
+            const modalBackdrop = document.getElementById('modal-backdrop');
+            const modalContent = document.getElementById('modal-content');
+            const timelineVisualizer = document.getElementById('timeline-visualizer');
+            const ruler = document.getElementById('timeline-ruler');
+            const rulerWrapper = document.getElementById('timeline-ruler-wrapper');
+            const tracksContainer = document.getElementById('timeline-tracks-container');
+            const addTrackBtn = document.getElementById('btn-add-track');
+            const addNodeBtn = document.getElementById('btn-add-node');
+            const zoomInBtn = document.getElementById('btn-zoom-in');
+            const zoomOutBtn = document.getElementById('btn-zoom-out');
+            
+            const editNodeBtn = document.getElementById('btn-edit-node');
+            const editTrackBtn = document.getElementById('btn-edit-track');
+            
+            const kfEditorPanel = document.getElementById('keyframe-editor-panel');
+            const kfPanelTitle = document.getElementById('kf-panel-title');
+            const kfInfoBar = document.getElementById('kf-info-bar');
+            const kfScrollContainer = document.getElementById('kf-scroll-container'); // <-- FIX: Added this line
+            const kfContentWrapper = document.getElementById('kf-content-wrapper');
+            const kfRulerBody = document.getElementById('kf-ruler-body');
+            const kfTracksContainer = document.getElementById('kf-tracks-container');
+            const kfCloseBtn = document.getElementById('btn-close-kf-panel');
+            const kfAddPropertyBtn = document.getElementById('btn-add-property');
+            const kfAddKeyframeBtn = document.getElementById('btn-add-keyframe');
+            const kfEditPropertyBtn = document.getElementById('btn-edit-property');
+            const kfEditKeyframeBtn = document.getElementById('btn-edit-keyframe');
+            
+            const durationInput = document.getElementById('project-duration');
+            const durationSetBtn = document.getElementById('project-duration-set');
+            
+            const projectNameInput = document.getElementById('project-name');
+            const saveJsonBtn = document.getElementById('btn-save-json');
+            const loadJsonBtn = document.getElementById('btn-load-json');
+            const loadJsonInput = document.getElementById('load-json-input');
+            const showJsonBtn = document.getElementById('btn-show-json');
+            const newProjectBtn = document.getElementById('btn-new-project'); // Added this
+            
+
+            // --- Helper Functions ---
+            
+            function getTotalDuration() {
+                if (manualProjectDuration !== null && manualProjectDuration > 0) {
+                    return manualProjectDuration;
+                }
+                let maxTime = 15; // Default to 15
+                timelineData.forEach(track => {
+                    track.nodes.forEach(node => {
+                        maxTime = Math.max(maxTime, node.endTime);
+                    });
+                });
+                return Math.max(15, Math.ceil(maxTime)); // Default to 15
+            }
+
+            function getDefaultDataForType(type) {
+                const baseTransform = [
+                    { name: "Position.X", type: "float", keys: [] }, { name: "Position.Y", type: "float", keys: [] }, { name: "Position.Z", type: "float", keys: [] },
+                    { name: "Rotation.X", type: "float", keys: [] }, { name: "Rotation.Y", type: "float", keys: [] }, { name: "Rotation.Z", type: "float", keys: [] }
+                ];
+                
+                switch(type) {
+                    case 'Camera':
+                    case 'Object':
+                    case 'ParticleVFX':
+                        return { properties: baseTransform };
+                    case 'ObjectAnimation':
+                        return { properties: [
+                            { name: "ClipName", type: "string", keys: [] },
+                            { name: "Target", type: "string", keys: [] }
+                        ]};
+                    case 'Timescale':
+                        return { properties: [ { name: "TimeModifier", type: "float", keys: [] } ]};
+                    case 'Custom':
+                    default:
+                        return { properties: [] }; // Custom nodes start empty
+                }
+            }
+            
+            function findNode(trackId, nodeId) {
+                if (trackId === null || nodeId === null) return null;
+                const track = timelineData.find(t => t.id === trackId);
+                if (!track) return null;
+                return track.nodes.find(n => n.id === nodeId);
+            }
+            
+            // --- Modal API ---
+
+            function showModal(htmlContent) {
+                modalContent.innerHTML = htmlContent;
+                modalBackdrop.classList.remove('hidden');
+                
+                const closeBtn = modalContent.querySelector('.modal-close-btn');
+                if(closeBtn) {
+                    closeBtn.onclick = closeModal;
+                }
+                
+                const cancelBtns = modalContent.querySelectorAll('.btn-cancel');
+                cancelBtns.forEach(btn => {
+                    btn.onclick = closeModal;
+                });
+            }
+            
+            function closeModal() {
+                modalBackdrop.classList.add('hidden');
+                modalContent.innerHTML = '';
+            }
+
+            // --- Core Render Functions ---
+
+            function renderAll() {
+                const totalDuration = getTotalDuration();
+                const timelineWidth = totalDuration * pixelsPerSecond;
+                
+                document.title = projectName;
+                projectNameInput.value = projectName;
+                
+                if (manualProjectDuration === null) {
+                    durationInput.value = ''; 
+                    durationInput.placeholder = totalDuration; 
+                    durationInput.style.color = "#999";
+                } else {
+                    durationInput.value = manualProjectDuration;
+                    durationInput.placeholder = "auto";
+                    durationInput.style.color = "#e0e0e0";
+                }
+                
+                renderMainRuler(totalDuration, timelineWidth);
+                renderTracks(timelineWidth);
+                
+                const selectedNode = findNode(selectedNodeInfo.trackId, selectedNodeInfo.nodeId);
+                if (selectedNode && !kfEditorPanel.classList.contains('hidden')) {
+                    renderKeyframeEditor(selectedNode);
+                } else {
+                    hideKeyframeEditor();
+                }
+            }
+            
+            function renderMainRuler(totalDuration, timelineWidth) {
+                rulerWrapper.style.width = `${timelineWidth + TRACK_HEADER_WIDTH}px`;
+                ruler.innerHTML = '';
+                ruler.style.width = `${timelineWidth}px`;
+
+                let tickStep = 0.5;
+                if (pixelsPerSecond < 50) tickStep = 2;
+                else if (pixelsPerSecond < 100) tickStep = 1;
+
+                for (let t = 0; t <= totalDuration; t += tickStep) {
+                    const isMajor = t % (tickStep * (pixelsPerSecond < 50 ? 4 : 2)) === 0;
+                    
+                    const marker = document.createElement('span');
+                    marker.className = isMajor ? 'time-marker major-marker' : 'time-marker minor-marker';
+                    marker.style.left = `${t * pixelsPerSecond}px`;
+                    
+                    if(isMajor || (pixelsPerSecond > 150 && t % 1 === 0)) {
+                         marker.innerText = `${t}s`;
+                    }
+                    ruler.appendChild(marker);
+                }
+            }
+            
+            function renderTracks(timelineWidth) {
+                tracksContainer.style.width = `${timelineWidth + TRACK_HEADER_WIDTH}px`;
+                tracksContainer.innerHTML = '';
+                
+                timelineData.forEach(track => {
+                    const trackElement = document.createElement('div');
+                    trackElement.className = 'timeline-track';
+                    
+                    const header = document.createElement('div');
+                    header.className = 'track-header';
+                    const headerText = document.createElement('span');
+                    headerText.innerText = track.trackName;
+                    
+                    if (track.id === selectedTrackId) {
+                        header.classList.add('selected');
+                    }
+                    
+                    header.addEventListener('click', (e) => {
+                        handleTrackSelect(track.id);
+                    });
+                    
+                    header.appendChild(headerText);
+                    trackElement.appendChild(header);
+                    
+                    const body = document.createElement('div');
+                    body.className = 'track-body';
+                    body.style.width = `${timelineWidth}px`;
+                    body.style.minWidth = `${timelineWidth}px`;
+                    
+                    body.addEventListener('click', (e) => {
+                        if (e.target === body) {
+                            handleDeselect();
+                        }
+                    });
+
+                    let endTimes = [];
+                    let maxRow = 0;
+                    const sortedNodes = [...track.nodes].sort((a, b) => a.startTime - b.startTime);
+
+                    sortedNodes.forEach(node => {
+                        let row = endTimes.findIndex(endTime => node.startTime >= endTime);
+                        if(row === -1) {
+                            endTimes.push(node.endTime);
+                            row = endTimes.length - 1;
+                        } else {
+                            endTimes[row] = node.endTime;
+                        }
+                        maxRow = Math.max(maxRow, row);
+
+                        const clip = createNodeClipElement(node, track.id, row);
+                        body.appendChild(clip);
+                    });
+                    
+                    let trackHeight = (maxRow + 1) * 35 + 15;
+                    body.style.height = `${trackHeight}px`;
+
+                    trackElement.appendChild(body);
+                    tracksContainer.appendChild(trackElement);
+                });
+            }
+            
+            function createNodeClipElement(node, trackId, row) {
+                const clip = document.createElement('div');
+                clip.className = 'timeline-node-clip';
+                clip.classList.add(`mod-type-${node.type}`);
+                
+                const stdTypes = ["Camera", "Object", "ParticleVFX", "ObjectAnimation", "Timescale"];
+                if (!stdTypes.includes(node.type)) {
+                     clip.classList.add(`mod-type-Custom`);
+                }
+
+                clip.dataset.trackId = trackId;
+                clip.dataset.nodeId = node.id;
+                
+                const duration = node.endTime - node.startTime;
+                clip.style.left = `${node.startTime * pixelsPerSecond}px`;
+                clip.style.width = `${duration * pixelsPerSecond}px`;
+                clip.style.top = `${8 + row * 35}px`;
+
+                if (node.id === selectedNodeInfo.nodeId && trackId === selectedNodeInfo.trackId) {
+                    clip.classList.add('selected');
+                }
+                
+                clip.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    handleClipClick(trackId, node.id);
+                });
+                
+                const nameLabel = document.createElement('span');
+                nameLabel.innerText = node.name;
+                clip.appendChild(nameLabel);
+                
+                return clip;
+            }
+            
+            // --- Keyframe Editor Functions ---
+            
+            function showKeyframeEditor(node) {
+                kfEditorPanel.classList.remove('hidden');
+                kfPanelTitle.innerText = `Keyframes: ${node.name} (${node.type})`;
+                renderKeyframeEditor(node);
+                
+                const scrollPos = (node.startTime * pixelsPerSecond) - 50;
+                timelineVisualizer.scrollLeft = Math.max(0, scrollPos);
+            }
+            
+            function hideKeyframeEditor() {
+                kfEditorPanel.classList.add('hidden');
+                handleKeyframeDeselect();
+                handlePropertyDeselect();
+            }
+            
+            function renderKeyframeEditor(node) {
+                const nodeDuration = node.endTime - node.startTime;
+                const panelWidth = nodeDuration * pixelsPerSecond;
+                const totalWidth = panelWidth + KF_TRACK_LABEL_WIDTH;
+                
+                kfContentWrapper.style.width = `${totalWidth}px`;
+                
+                // 1. Render Ruler
+                kfRulerBody.innerHTML = '';
+                kfRulerBody.style.width = `${panelWidth}px`;
+                
+                let tickStep = 0.5;
+                if (pixelsPerSecond < 50) tickStep = 2;
+                else if (pixelsPerSecond < 100) tickStep = 1;
+                
+                const startTick = Math.ceil(node.startTime / tickStep) * tickStep;
+                
+                for (let t = startTick; t <= node.endTime; t += tickStep) {
+                     const isMajor = t % (tickStep * (pixelsPerSecond < 50 ? 4 : 2)) === 0;
+                     const marker = document.createElement('span');
+                     marker.className = isMajor ? 'time-marker major-marker' : 'time-marker minor-marker';
+                     const relativePos = (t - node.startTime) * pixelsPerSecond;
+                     marker.style.left = `${relativePos}px`;
+                     if(isMajor || (pixelsPerSecond > 150 && t % 1 === 0)) {
+                         marker.innerText = `${parseFloat(t.toFixed(2))}s`;
+                     }
+                     kfRulerBody.appendChild(marker);
+                }
+                
+                // 2. Render Tracks
+                kfTracksContainer.innerHTML = '';
+                
+                const createKeyTrack = (prop, propIndex) => {
+                    const row = document.createElement('div');
+                    row.className = 'kf-track-row';
+                    
+                    const labelEl = document.createElement('div');
+                    labelEl.className = 'kf-track-label';
+                    if (selectedPropertyInfo.propIndex === propIndex) {
+                        labelEl.classList.add('selected');
+                    }
+                    
+                    const labelSpan = document.createElement('span');
+                    labelSpan.innerText = prop.name;
+                    labelEl.appendChild(labelSpan);
+                    
+                    labelEl.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        handlePropertySelect(node, propIndex, labelEl);
+                    });
+                    
+                    labelEl.addEventListener('dblclick', (e) => {
+                        e.stopPropagation();
+                        handlePropertyDoubleClick(node, propIndex);
+                    });
+                    
+                    row.appendChild(labelEl);
+                    
+                    const timelineEl = document.createElement('div');
+                    timelineEl.className = 'kf-track-timeline';
+                    timelineEl.style.width = `${panelWidth}px`;
+                    timelineEl.style.minWidth = `${panelWidth}px`;
+                    
+                    timelineEl.addEventListener('click', handleKeyframeDeselect);
+                    
+                    if (prop.keys) {
+                        prop.keys.forEach((kf, index) => {
+                            if (kf.time >= node.startTime && kf.time <= node.endTime) {
+                                const marker = document.createElement('div');
+                                marker.className = 'kf-marker';
+                                marker.classList.add(`type-${prop.type}`);
+                                const pixelPos = (kf.time - node.startTime) * pixelsPerSecond;
+                                marker.style.left = `${pixelPos}px`;
+                                
+                                marker.addEventListener('click', (e) => {
+                                    e.stopPropagation();
+                                    handleKeyframeSelect(node, propIndex, index, marker);
+                                });
+                                marker.addEventListener('dblclick', (e) => {
+                                    e.stopPropagation();
+                                    // MODIFIED: Was showKeyframeEditModal, now handles deselect
+                                    handleKeyframeDoubleClick(node, propIndex, index);
+                                });
+                                
+                                if (selectedKeyframeInfo && selectedKeyframeInfo.propIndex === propIndex && selectedKeyframeInfo.keyIndex === index) {
+                                    marker.classList.add('selected');
+                                }
+                                
+                                timelineEl.appendChild(marker);
+                            }
+                        });
+                    }
+                    row.appendChild(timelineEl);
+                    kfTracksContainer.appendChild(row);
+                };
+
+                if (node.data && node.data.properties) {
+                    node.data.properties.forEach((prop, index) => {
+                        // **MODIFIED**: Only show properties that have keyframes
+                        if (prop.keys && prop.keys.length > 0) { 
+                            createKeyTrack(prop, index);
+                        }
+                    });
+                }
+            }
+
+
+            // --- Modal Content Generators & Handlers ---
+
+            function showAddTrackModal() {
+                const html = `
+                    <button class="modal-close-btn">&times;</button>
+                    <h3>Add New Track</h3>
+                    <form id="modal-add-track-form" class="form-section">
+                        <label for="modal-track-name">Track Name</label>
+                        <input type="text" id="modal-track-name" required>
+                        <div class="modal-actions">
+                            <button type="button" class="btn btn-secondary btn-cancel">Cancel</button>
+                            <button type="submit" class="btn btn-primary">Add Track</button>
+                        </div>
+                    </form>
+                `;
+                showModal(html);
+                document.getElementById('modal-add-track-form').onsubmit = handleAddTrackSubmit;
+            }
+            
+            function handleAddTrackSubmit(e) {
+                e.preventDefault();
+                const trackName = document.getElementById('modal-track-name').value;
+                if (!trackName) return;
+                const newTrack = { id: Date.now(), trackName: trackName, nodes: [] };
+                timelineData.push(newTrack);
+                renderAll();
+                closeModal();
+            }
+            
+            function showAddNodeModal() {
+                if (timelineData.length === 0) {
+                    // Use modal for alerts
+                    showModal(`
+                        <button class="modal-close-btn">&times;</button>
+                        <h3>Error</h3>
+                        <p>Please add a track first before adding a node.</p>
+                        <div class="modal-actions">
+                            <button type="button" class="btn btn-secondary btn-cancel">OK</button>
+                        </div>
+                    `);
+                    return;
+                }
+                const trackOptions = timelineData.map(track => 
+                    `<option value="${track.id}">${track.trackName}</option>`
+                ).join('');
+                
+                const html = `
+                    <button class="modal-close-btn">&times;</button>
+                    <h3>Add New Node</h3>
+                    <form id="modal-add-node-form" class="form-section">
+                        <label for="modal-node-track">Add to Track</label>
+                        <select id="modal-node-track" required>${trackOptions}</select>
+                        <label for="modal-node-name">Node Name</label>
+                        <input type="text" id="modal-node-name" required>
+                        <label for="modal-node-type">Node Type</label>
+                        <select id="modal-node-type">
+                            <option value="Camera">Camera</option>
+                            <option value="Object">Object</option>
+                            <option value="ParticleVFX">Particle VFX</option>
+                            <option value="ObjectAnimation">Object Animation</option>
+                            <option value="Timescale">Timescale</option>
+                            <option value="Custom">-- Custom Type --</option>
+                        </select>
+                        <div id="modal-custom-type-group" class="form-section form-section-inline hidden">
+                            <label for="modal-node-custom-name">Custom Type Name</label>
+                            <input type="text" id="modal-node-custom-name" style="padding: 8px;">
+                        </div>
+                        <label for="modal-node-start">Start Time (s)</label>
+                        <input type="number" id="modal-node-start" step="0.01" value="0" min="0" required>
+                        <label for="modal-node-end">End Time (s)</label>
+                        <input type="number" id="modal-node-end" step="0.01" value="5" min="0" required>
+                        <div class="modal-actions">
+                            <button type="button" class="btn btn-secondary btn-cancel">Cancel</button>
+                            <button type="submit" class="btn btn-primary">Add Node</button>
+                        </div>
+                    </form>
+                `;
+                showModal(html);
+                
+                const typeSelect = document.getElementById('modal-node-type');
+                const customTypeGroup = document.getElementById('modal-custom-type-group');
+                typeSelect.addEventListener('change', () => {
+                    if (typeSelect.value === 'Custom') {
+                        customTypeGroup.classList.remove('hidden');
+                    } else {
+                        customTypeGroup.classList.add('hidden');
+                    }
+                });
+                
+                document.getElementById('modal-add-node-form').onsubmit = handleAddNodeSubmit;
+            }
+            
+            function handleAddNodeSubmit(e) {
+                e.preventDefault();
+                const trackId = parseInt(document.getElementById('modal-node-track').value);
+                const track = timelineData.find(t => t.id === trackId);
+                if (!track) return;
+                
+                const startTime = parseFloat(document.getElementById('modal-node-start').value);
+                const endTime = parseFloat(document.getElementById('modal-node-end').value);
+
+                if (endTime <= startTime) {
+                    showModal(`
+                        <button class="modal-close-btn">&times;</button>
+                        <h3>Error</h3>
+                        <p>End time must be after start time.</p>
+                        <div class="modal-actions">
+                            <button type="button" class="btn btn-secondary btn-cancel">OK</button>
+                        </div>
+                    `);
+                    return;
+                }
+                
+                const nodeType = document.getElementById('modal-node-type').value;
+                let finalNodeType = nodeType;
+                
+                if (nodeType === 'Custom') {
+                    const customName = document.getElementById('modal-node-custom-name').value.trim();
+                    if (!customName) {
+                        showModal(`
+                            <button class="modal-close-btn">&times;</button>
+                            <h3>Error</h3>
+                            <p>Custom type name cannot be empty.</p>
+                            <div class="modal-actions">
+                                <button type="button" class="btn btn-secondary btn-cancel">OK</button>
+                            </div>
+                        `);
+                        return;
+                    }
+                    finalNodeType = customName;
+                }
+                
+                const newNode = {
+                    id: Date.now(),
+                    name: document.getElementById('modal-node-name').value,
+                    type: finalNodeType,
+                    startTime: startTime, endTime: endTime,
+                    data: getDefaultDataForType(nodeType)
+                };
+                
+                track.nodes.push(newNode);
+                renderAll();
+                closeModal();
+            }
+
+            function handleClipClick(trackId, nodeId) {
+                selectedTrackId = null;
+                selectedNodeInfo = { trackId, nodeId };
+                const node = findNode(trackId, nodeId);
+                if (node) {
+                    showKeyframeEditor(node);
+                }
+                updateControlBarVisibility();
+                renderAll();
+                handleKeyframeDeselect();
+            }
+            
+            function handleDeselect() {
+                selectedTrackId = null;
+                selectedNodeInfo = { trackId: null, nodeId: null };
+                hideKeyframeEditor();
+                updateControlBarVisibility();
+                renderAll();
+            }
+            
+            function handleTrackSelect(trackId) {
+                handleDeselect();
+                selectedTrackId = trackId;
+                updateControlBarVisibility();
+                renderAll();
+            }
+            
+            function handleEditNodeClick() {
+                const { trackId, nodeId } = selectedNodeInfo;
+                const node = findNode(trackId, nodeId);
+                if (node) {
+                    showEditNodeModal(trackId, nodeId, node);
+                }
+            }
+            
+            function handleEditTrackClick() {
+                if (!selectedTrackId) return;
+                const track = timelineData.find(t => t.id === selectedTrackId);
+                if (track) {
+                    showEditTrackModal(track);
+                }
+            }
+            
+            function showEditTrackModal(track) {
+                const html = `
+                    <button class="modal-close-btn">&times;</button>
+                    <h3>Edit Track</h3>
+                    <form id="modal-edit-track-form" class="form-section">
+                        <label for="modal-edit-track-name">Track Name</label>
+                        <input type="text" id="modal-edit-track-name" value="${track.trackName}" required>
+                        <div class="modal-actions">
+                            <button type="button" id="modal-btn-delete-track" class="btn btn-danger" style="margin-right: auto;">Delete Track</button>
+                            <button type="button" class="btn btn-secondary btn-cancel">Cancel</button>
+                            <button type="submit" class="btn btn-primary">Save Changes</button>
+                        </div>
+                    </form>
+                `;
+                showModal(html);
+                
+                document.getElementById('modal-edit-track-form').onsubmit = (e) => {
+                    e.preventDefault();
+                    const newName = document.getElementById('modal-edit-track-name').value;
+                    if (newName) {
+                        track.trackName = newName;
+                        renderAll();
+                        closeModal();
+                    }
+                };
+                document.getElementById('modal-btn-delete-track').onclick = () => {
+                    // Use a confirmation modal instead of confirm()
+                    showDeleteTrackModal(track.id);
+                };
+            }
+            
+            function showEditNodeModal(trackId, nodeId, node) {
+                const html = `
+                    <button class="modal-close-btn">&times;</button>
+                    <h3>Edit Node: ${node.name}</h3>
+                    <form id="modal-edit-node-form" class="form-section">
+                        <label for="modal-edit-name">Name</label>
+                        <input type="text" id="modal-edit-name" value="${node.name}" required>
+                        <label for="modal-edit-start">Start Time</label>
+                        <input type="number" id="modal-edit-start" step="0.01" value="${node.startTime}" min="0" required>
+                        <label for="modal-edit-end">End Time</label>
+                        <input type="number" id="modal-edit-end" step="0.01" value="${node.endTime}" min="0" required>
+                        <div class="modal-actions">
+                            <button type="button" id="modal-btn-delete" class="btn btn-danger" style="margin-right: auto;">Delete Node</button>
+                            <button type="button" class="btn btn-secondary btn-cancel">Cancel</button>
+                            <button type="submit" class="btn btn-primary">Save Changes</button>
+                        </div>
+                    </form>
+                `;
+                showModal(html);
+                
+                document.getElementById('modal-edit-node-form').onsubmit = (e) => handleSaveNodeChanges(e, trackId, nodeId);
+                document.getElementById('modal-btn-delete').onclick = () => {
+                    // Use a confirmation modal
+                    const node = findNode(trackId, nodeId);
+                    showModal(`
+                        <button class="modal-close-btn">&times;</button>
+                        <h3>Delete Node</h3>
+                        <p>Are you sure you want to delete "<strong>${node.name}</strong>"?</p>
+                        <div class="modal-actions">
+                            <button type="button" class="btn btn-secondary btn-cancel">Cancel</button>
+                            <button type="button" id="modal-btn-confirm-delete-node" class="btn btn-danger">Yes, Delete</button>
+                        </div>
+                    `);
+                    document.getElementById('modal-btn-confirm-delete-node').onclick = () => handleDeleteNode(trackId, nodeId);
+                };
+            }
+            
+            function handleSaveNodeChanges(e, trackId, nodeId) {
+                e.preventDefault();
+                const node = findNode(trackId, nodeId);
+                if (!node) return;
+                
+                const newStartTime = parseFloat(document.getElementById('modal-edit-start').value);
+                const newEndTime = parseFloat(document.getElementById('modal-edit-end').value);
+                
+                if (newEndTime <= newStartTime) {
+                    // Re-use edit modal but show error
+                    document.getElementById('modal-content').insertAdjacentHTML('beforeend', '<p style="color: var(--accent-red); margin-top: 10px;">Error: End time must be after start time.</p>');
+                    return;
+                }
+                
+                node.name = document.getElementById('modal-edit-name').value;
+                node.startTime = newStartTime;
+                node.endTime = newEndTime;
+                
+                renderAll();
+                closeModal();
+            }
+            
+            function handleDeleteNode(trackId, nodeId) {
+                const track = timelineData.find(t => t.id === trackId);
+                if (track) {
+                    track.nodes = track.nodes.filter(n => n.id !== nodeId);
+                }
+                handleDeselect();
+                renderAll();
+                closeModal();
+            }
+            
+            function showDeleteTrackModal(trackId) {
+                const track = timelineData.find(t => t.id === trackId);
+                if (!track) return;
+                
+                const html = `
+                    <button class="modal-close-btn">&times;</button>
+                    <h3>Delete Track</h3>
+                    <p>Are you sure you want to delete "<strong>${track.trackName}</strong>"?</p>
+                    <p>This will also delete all ${track.nodes.length} nodes. This cannot be undone.</p>
+                    <div class="modal-actions">
+                        <button type="button" class="btn btn-secondary btn-cancel">Cancel</button>
+                        <button type="button" id="modal-btn-confirm-delete" class="btn btn-danger">Yes, Delete</button>
+                    </div>
+                `;
+                showModal(html);
+                document.getElementById('modal-btn-confirm-delete').onclick = () => {
+                    handleDeleteTrack(trackId);
+                    closeModal(); // Close confirmation modal
+                };
+            }
+            
+            function handleDeleteTrack(trackId) {
+                timelineData = timelineData.filter(t => t.id !== trackId);
+                if (selectedTrackId === trackId) {
+                    handleDeselect();
+                }
+                renderAll();
+                // No close modal here, outer function handles it
+            }
+
+            function showNewProjectModal() {
+                const html = `
+                    <button class="modal-close-btn">&times;</button>
+                    <h3>Create New Project</h3>
+                    <p>Are you sure you want to create a new project?</p>
+                    <p>All unsaved data will be lost.</p>
+                    <div class="modal-actions">
+                        <button type="button" class="btn btn-secondary btn-cancel">Cancel</button>
+                        <button type="button" id="modal-btn-confirm-new" class="btn btn-danger">Yes, Create New</button>
+                    </div>
+                `;
+                showModal(html);
+                document.getElementById('modal-btn-confirm-new').onclick = () => {
+                    handleNewProject();
+                    closeModal();
+                };
+            }
+        
+            function handleNewProject() {
+                projectName = "Untitled Timeline";
+                manualProjectDuration = 15; // Reset to default
+                timelineData = [
+                    { id: Date.now(), trackName: "Track", nodes: [] } // Preload with one empty track
+                ];
+                
+                handleDeselect(); // Deselect everything
+                renderAll();
+            }
+
+            // --- Keyframe & Property Modals ---
+
+            // NEW: Handle double-click on a property to deselect
+            function handlePropertyDoubleClick(node, propIndex) {
+                if (selectedPropertyInfo.node === node && selectedPropertyInfo.propIndex === propIndex) {
+                    handlePropertyDeselect();
+                }
+            }
+
+            // NEW: Handle double-click on a keyframe to deselect
+            function handleKeyframeDoubleClick(node, propIndex, keyIndex) {
+                if (selectedKeyframeInfo &&
+                    selectedKeyframeInfo.node === node &&
+                    selectedKeyframeInfo.propIndex === propIndex &&
+                    selectedKeyframeInfo.keyIndex === keyIndex) {
+                    handleKeyframeDeselect();
+                }
+            }
+
+            function handleAddKeyframeClick() {
+                const node = findNode(selectedNodeInfo.trackId, selectedNodeInfo.nodeId);
+                if (node) {
+                    showKeyframeCreateModal(node);
+                }
+            }
+            
+            function handleAddPropertyClick() {
+                const node = findNode(selectedNodeInfo.trackId, selectedNodeInfo.nodeId);
+                if (!node) return;
+                
+                const html = `
+                    <button class="modal-close-btn">&times;</button>
+                    <h3>Add New Property</h3>
+                    <form id="modal-add-prop-form" class="form-section">
+                        <label for="modal-prop-name">Property Name</label>
+                        <input type="text" id="modal-prop-name" required>
+                        <label for="modal-prop-type">Data Type</label>
+                        <select id="modal-prop-type">
+                            <option value="float">Float</option>
+                            <option value="integer">Integer</option>
+                            <option value="string">String</option>
+                            <option value="boolean">Boolean</option>
+                        </select>
+                        <div class="modal-actions">
+                            <button type="button" class="btn btn-secondary btn-cancel">Cancel</button>
+                            <button type="submit" class="btn btn-primary">Add Property</button>
+                        </div>
+                    </form>
+                `;
+                showModal(html);
+                document.getElementById('modal-add-prop-form').onsubmit = (e) => {
+                    e.preventDefault();
+                    const propName = document.getElementById('modal-prop-name').value;
+                    const propType = document.getElementById('modal-prop-type').value;
+                    if (propName && !node.data.properties.find(p => p.name === propName)) {
+                        node.data.properties.push({ name: propName, type: propType, keys: [] });
+                        renderKeyframeEditor(node);
+                        closeModal();
+                    } else {
+                        // Show error in modal
+                         document.getElementById('modal-content').insertAdjacentHTML('beforeend', '<p style="color: var(--accent-red); margin-top: 10px;">Error: Property name cannot be empty or duplicate.</p>');
+                    }
+                };
+            }
+            
+            function handleEditPropertyClick() {
+                const { node, propIndex } = selectedPropertyInfo;
+                if (!node || propIndex === null) return;
+                showEditPropertyModal(node, propIndex);
+            }
+            
+            function showEditPropertyModal(node, propIndex) {
+                const prop = node.data.properties[propIndex];
+                const stdProps = ["Position.X", "Position.Y", "Position.Z", "Rotation.X", "Rotation.Y", "Rotation.Z", "ClipName", "Target", "TimeModifier"];
+                const isStandard = stdProps.includes(prop.name);
+                
+                const html = `
+                    <button class="modal-close-btn">&times;</button>
+                    <h3>Edit Property</h3>
+                    <form id="modal-edit-prop-form" class="form-section">
+                        <label for="modal-prop-name">Property Name</label>
+                        <input type="text" id="modal-prop-name" value="${prop.name}" ${isStandard ? 'disabled' : ''}>
+                        <label for="modal-prop-type">Data Type</label>
+                        <select id="modal-prop-type" ${isStandard ? 'disabled' : ''}>
+                            <option value="float" ${prop.type === 'float' ? 'selected' : ''}>Float</option>
+                            <option value="integer" ${prop.type === 'integer' ? 'selected' : ''}>Integer</option>
+                            <option value="string" ${prop.type === 'string' ? 'selected' : ''}>String</option>
+                            <option value="boolean" ${prop.type === 'boolean' ? 'selected' : ''}>Boolean</option>
+                        </select>
+                        ${isStandard ? '<p style="color: var(--text-color-muted); font-size: 0.9em;">Standard properties cannot be renamed or deleted.</p>' : ''}
+                        <div class="modal-actions">
+                            <button type="button" id="modal-btn-delete-prop" class="btn btn-danger" style="margin-right: auto;" ${isStandard ? 'disabled' : ''}>Delete Property</button>
+                            <button type="button" class="btn btn-secondary btn-cancel">Cancel</button>
+                            <button type="submit" class="btn btn-primary" ${isStandard ? 'disabled' : ''}>Save Changes</button>
+                        </div>
+                    </form>
+                `;
+                showModal(html);
+                
+                if (!isStandard) {
+                    document.getElementById('modal-edit-prop-form').onsubmit = (e) => {
+                        e.preventDefault();
+                        const newName = document.getElementById('modal-prop-name').value;
+                        const newType = document.getElementById('modal-prop-type').value;
+                        if (newName) {
+                            prop.name = newName;
+                            if (prop.type !== newType) {
+                                // Clear keys if type changes, as values are incompatible
+                                prop.keys = [];
+                            }
+                            prop.type = newType;
+                            renderKeyframeEditor(node);
+                            closeModal();
+                        }
+                    };
+                    document.getElementById('modal-btn-delete-prop').onclick = () => {
+                        // Use confirmation modal
+                        showModal(`
+                            <button class="modal-close-btn">&times;</button>
+                            <h3>Delete Property</h3>
+                            <p>Are you sure you want to delete "<strong>${prop.name}</strong>"?</p>
+                            <div class="modal-actions">
+                                <button type="button" class="btn btn-secondary btn-cancel">Cancel</button>
+                                <button type="button" id="modal-btn-confirm-delete-prop" class="btn btn-danger">Yes, Delete</button>
+                            </div>
+                        `);
+                        document.getElementById('modal-btn-confirm-delete-prop').onclick = () => {
+                            handleDeleteProperty(node, propIndex);
+                            closeModal();
+                        };
+                    };
+                }
+            }
+
+            function handleDeleteProperty(node, propIndex) {
+                node.data.properties.splice(propIndex, 1);
+                handlePropertyDeselect();
+                renderKeyframeEditor(node);
+            }
+            
+            function createValueInput(type, value) {
+                const val = (value === undefined || value === null) ? '' : value;
+                switch(type) {
+                    case 'float':
+                        return `<input type="number" id="modal-kf-value" step="0.01" value="${val}" required>`;
+                    case 'integer':
+                        return `<input type="number" id="modal-kf-value" step="1" value="${val}" required>`;
+                    case 'boolean':
+                        return `
+                            <select id="modal-kf-value">
+                                <option value="true" ${val === true ? 'selected' : ''}>true</option>
+                                <option value="false" ${val === false || val === '' ? 'selected' : ''}>false</option>
+                            </select>
+                        `;
+                    case 'string':
+                    default:
+                        return `<input type="text" id="modal-kf-value" value="${val}" required>`;
+                }
+            }
+            
+            function parseValue(type, value) {
+                switch(type) {
+                    case 'float':
+                        return parseFloat(value) || 0;
+                    case 'integer':
+                        return parseInt(value, 10) || 0;
+                    case 'boolean':
+                        return value === 'true';
+                    case 'string':
+                    default:
+                        return value;
+                }
+            }
+
+            function showKeyframeCreateModal(node) {
+                // If a property is selected, default to it
+                const defaultPropIndex = selectedPropertyInfo.propIndex !== null ? selectedPropertyInfo.propIndex : 0;
+                
+                const propOptions = node.data.properties.map((prop, index) =>
+                    `<option value="${index}" data-type="${prop.type}" ${index === defaultPropIndex ? 'selected' : ''}>${prop.name}</option>`
+                ).join('');
+                
+                const html = `
+                    <button class="modal-close-btn">&times;</button>
+                    <h3>Add Keyframe to "${node.name}"</h3>
+                    <form id="modal-add-keyframe-form" class="form-section">
+                        <label for="modal-kf-prop">Property</label>
+                        <select id="modal-kf-prop">${propOptions}</select>
+                        <label for="modal-kf-time">Time (Global)</label>
+                        <input type="number" id="modal-kf-time" step="0.01" value="${node.startTime}" min="0" required>
+                        <label for="modal-kf-value">Value</label>
+                        <div id="modal-kf-value-container">
+                            <!-- Value input will be injected here -->
+                        </div>
+                        <div class="modal-actions">
+                            <button type="button" class="btn btn-secondary btn-cancel">Cancel</button>
+                            <button type="submit" class="btn btn-primary">Create Keyframe</button>
+                        </div>
+                    </form>
+                `;
+                showModal(html);
+                
+                const propSelect = document.getElementById('modal-kf-prop');
+                const valueContainer = document.getElementById('modal-kf-value-container');
+                
+                const updateValueInput = () => {
+                    if (propSelect.options.length === 0) {
+                         valueContainer.innerHTML = "<p style='color: var(--text-color-muted);'>No properties exist. Add one first.</p>";
+                         return;
+                    }
+                    const selectedOption = propSelect.options[propSelect.selectedIndex];
+                    const type = selectedOption.dataset.type;
+                    valueContainer.innerHTML = createValueInput(type, "");
+                };
+                
+                propSelect.addEventListener('change', updateValueInput);
+                updateValueInput(); // Call once on init
+                
+                document.getElementById('modal-add-keyframe-form').onsubmit = (e) => handleKeyframeCreate(e, node);
+            }
+            
+            function handleKeyframeCreate(e, node) {
+                e.preventDefault();
+                const propSelect = document.getElementById('modal-kf-prop');
+                if (propSelect.options.length === 0) {
+                    closeModal();
+                    return;
+                }
+                
+                const propIndex = parseInt(propSelect.value);
+                const propType = propSelect.options[propSelect.selectedIndex].dataset.type;
+                
+                const time = parseFloat(document.getElementById('modal-kf-time').value);
+                const rawValue = document.getElementById('modal-kf-value').value;
+                const value = parseValue(propType, rawValue);
+                
+                const newKeyframe = { time, value };
+                if (!node.data) node.data = getDefaultDataForType(node.type);
+                
+                node.data.properties[propIndex].keys.push(newKeyframe);
+                node.data.properties[propIndex].keys.sort((a, b) => a.time - b.time);
+                
+                renderKeyframeEditor(node);
+                closeModal();
+            }
+            
+            function showKeyframeEditModal(node, propIndex, keyIndex) {
+                const prop = node.data.properties[propIndex];
+                const keyframe = prop.keys[keyIndex];
+                
+                const html = `
+                    <button class="modal-close-btn">&times;</button>
+                    <h3>Edit Keyframe (${prop.name})</h3>
+                    <form id="modal-edit-keyframe-form" class="form-section">
+                        <label for="modal-kf-time">Time (Global)</label>
+                        <input type="number" id="modal-kf-time" step="0.01" value="${keyframe.time}" min="0" required>
+                        <label for="modal-kf-value">Value</label>
+                        <div id="modal-kf-value-container">
+                            ${createValueInput(prop.type, keyframe.value)}
+                        </div>
+                        <div class="modal-actions">
+                            <button type="button" id="modal-btn-delete-kf" class="btn btn-danger" style="margin-right: auto;">Delete Keyframe</button>
+                            <button type="button" class="btn btn-secondary btn-cancel">Cancel</button>
+                            <button type="submit" class="btn btn-primary">Save Changes</button>
+                        </div>
+                    </form>
+                `;
+                showModal(html);
+                
+                document.getElementById('modal-edit-keyframe-form').onsubmit = (e) => handleKeyframeSave(e, node, propIndex, keyIndex);
+                document.getElementById('modal-btn-delete-kf').onclick = () => {
+                    // Use confirmation modal
+                    showModal(`
+                        <button class="modal-close-btn">&times;</button>
+                        <h3>Delete Keyframe</h3>
+                        <p>Are you sure you want to delete this keyframe?</p>
+                        <div class="modal-actions">
+                            <button type="button" class="btn btn-secondary btn-cancel">Cancel</button>
+                            <button type="button" id="modal-btn-confirm-delete-kf" class="btn btn-danger">Yes, Delete</button>
+                        </div>
+                    `);
+                    document.getElementById('modal-btn-confirm-delete-kf').onclick = () => {
+                         handleKeyframeDelete(node, propIndex, keyIndex);
+                         closeModal();
+                    };
+                };
+            }
+            
+            function handleKeyframeSave(e, node, propIndex, keyIndex) {
+                e.preventDefault();
+                const prop = node.data.properties[propIndex];
+                const time = parseFloat(document.getElementById('modal-kf-time').value);
+                const rawValue = document.getElementById('modal-kf-value').value;
+                const value = parseValue(prop.type, rawValue);
+                
+                prop.keys[keyIndex] = { time, value };
+                prop.keys.sort((a, b) => a.time - b.time);
+                
+                renderKeyframeEditor(node);
+                closeModal();
+            }
+            
+            function handleKeyframeDelete(node, propIndex, keyIndex) {
+                node.data.properties[propIndex].keys.splice(keyIndex, 1);
+                handleKeyframeDeselect(); // Deselect the deleted key
+                renderKeyframeEditor(node);
+                // Modal is closed by the calling function
+            }
+            
+            function handleKeyframeSelect(node, propIndex, keyIndex, markerEl) {
+                // Check if already selected (for double-click deselect)
+                if (selectedKeyframeInfo &&
+                    selectedKeyframeInfo.node === node &&
+                    selectedKeyframeInfo.propIndex === propIndex &&
+                    selectedKeyframeInfo.keyIndex === keyIndex) {
+                    return; // Do nothing on single click if already selected
+                }
+
+                // Mutual exclusion: Deselect property
+                handlePropertyDeselect();
+
+                // Deselect other keyframes
+                document.querySelectorAll('.kf-marker.selected').forEach(el => el.classList.remove('selected'));
+                
+                selectedKeyframeInfo = { node, propIndex, keyIndex };
+                markerEl.classList.add('selected');
+                
+                // DO NOT select property
+                // handlePropertySelect(node, propIndex, markerEl.closest('.kf-track-row').querySelector('.kf-track-label'));
+                
+                renderKeyframeInfoBar();
+                kfEditKeyframeBtn.classList.remove('hidden');
+            }
+            
+            function handleKeyframeDeselect() {
+                document.querySelectorAll('.kf-marker.selected').forEach(el => el.classList.remove('selected'));
+                selectedKeyframeInfo = null;
+                renderKeyframeInfoBar();
+                kfEditKeyframeBtn.classList.add('hidden');
+            }
+            
+            function handlePropertySelect(node, propIndex, labelEl) {
+                // Check if already selected (for double-click deselect)
+                if (selectedPropertyInfo.node === node && selectedPropertyInfo.propIndex === propIndex) {
+                    return; // Do nothing on single click if already selected
+                }
+
+                // Mutual exclusion: Deselect keyframe
+                handleKeyframeDeselect();
+
+                // Deselect other properties
+                document.querySelectorAll('.kf-track-label.selected').forEach(el => el.classList.remove('selected'));
+                
+                selectedPropertyInfo = { node, propIndex };
+                if (labelEl) {
+                    labelEl.classList.add('selected');
+                }
+                kfEditPropertyBtn.classList.remove('hidden');
+                // Don't deselect keyframe here, as selecting a keyframe also selects its property
+            }
+            
+            function handlePropertyDeselect() {
+                 document.querySelectorAll('.kf-track-label.selected').forEach(el => el.classList.remove('selected'));
+                selectedPropertyInfo = { node: null, propIndex: null };
+                kfEditPropertyBtn.classList.add('hidden');
+            }
+            
+            function renderKeyframeInfoBar() {
+                if (selectedKeyframeInfo) {
+                    const { node, propIndex, keyIndex } = selectedKeyframeInfo;
+                    const prop = node.data.properties[propIndex];
+                    const key = prop.keys[keyIndex];
+                    kfInfoBar.innerText = `Selected: ${prop.name} at ${key.time}s (Value: ${key.value})`;
+                    kfInfoBar.style.color = 'var(--keyframe-color)';
+                } else {
+                    kfInfoBar.innerText = 'Click property/keyframe to select';
+                    kfInfoBar.style.color = 'var(--text-color-muted)';
+                }
+            }
+            
+            function handleEditKeyframeClick() {
+                if (!selectedKeyframeInfo) return;
+                const { node, propIndex, keyIndex } = selectedKeyframeInfo;
+                showKeyframeEditModal(node, propIndex, keyIndex);
+            }
+            
+            // --- Other Handlers ---
+            
+            function updateControlBarVisibility() {
+                if (selectedNodeInfo.nodeId !== null) {
+                    editNodeBtn.classList.remove('hidden');
+                } else {
+                    editNodeBtn.classList.add('hidden');
+                }
+                
+                if (selectedTrackId !== null) {
+                    editTrackBtn.classList.remove('hidden');
+                } else {
+                    editTrackBtn.classList.add('hidden');
+                }
+            }
+            
+            function handleShowJSON() {
+                const data = {
+                    projectName: projectName,
+                    timelineData: timelineData,
+                    manualProjectDuration: manualProjectDuration
+                };
+                const jsonString = JSON.stringify(data, null, 2);
+                const html = `
+                    <button class="modal-close-btn">&times;</button>
+                    <h3>Show JSON</h3>
+                    <p>Copy the data below to save your timeline.</p>
+                    <textarea id="json-export-textarea" readonly>${jsonString}</textarea>
+                    <div class="modal-actions">
+                        <button type="button" class="btn btn-primary btn-cancel">Done</button>
+                    </div>
+                `;
+                showModal(html);
+                // Auto-select text
+                document.getElementById('json-export-textarea').select();
+            }
+            
+            function handleSaveJSON() {
+                const data = {
+                    projectName: projectName,
+                    timelineData: timelineData,
+                    manualProjectDuration: manualProjectDuration
+                };
+                const jsonString = JSON.stringify(data, null, 2);
+                const blob = new Blob([jsonString], {type: "application/json"});
+                const url = URL.createObjectURL(blob);
+                
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `${projectName.replace(/[^a-z0-9]/gi, '_') || 'timeline'}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            }
+            
+            function handleLoadJSON(event) {
+                const file = event.target.files[0];
+                if (!file) return;
+                
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const data = JSON.parse(e.target.result);
+                        if (data && data.projectName && data.timelineData) {
+                            projectName = data.projectName;
+                            timelineData = data.timelineData;
+                            manualProjectDuration = data.manualProjectDuration || 15; // Default to 15 on load
+                            handleDeselect();
+                            renderAll();
+                        } else {
+                            showModal(`
+                                <button class="modal-close-btn">&times;</button>
+                                <h3>Load Error</h3>
+                                <p>Invalid timeline JSON file. Make sure the file contains 'projectName' and 'timelineData'.</p>
+                                <div class="modal-actions">
+                                    <button type="button" class="btn btn-secondary btn-cancel">OK</button>
+                                </div>
+                            `);
+                        }
+                    } catch (err) {
+                        showModal(`
+                            <button class="modal-close-btn">&times;</button>
+                            <h3>Load Error</h3>
+                            <p>Error reading file: ${err.message}</p>
+                            <div class="modal-actions">
+                                <button type="button" class="btn btn-secondary btn-cancel">OK</button>
+                            </div>
+                        `);
+                    }
+                };
+                reader.readAsText(file);
+                event.target.value = null; // Reset input to allow loading same file again
+            }
+
+            
+            function handleZoomIn() {
+                pixelsPerSecond = Math.min(pixelsPerSecond * 1.5, 800);
+                renderAll();
+            }
+            
+            function handleZoomOut() {
+                pixelsPerSecond = Math.max(pixelsPerSecond / 1.5, 20);
+                renderAll();
+            }
+            
+            function handleSetDuration() {
+                const val = parseFloat(durationInput.value);
+                if (val && val > 0) {
+                    manualProjectDuration = val;
+                } else {
+                    manualProjectDuration = null; // Revert to auto if empty or 0
+                }
+                renderAll();
+            }
+            
+            // --- Initial Setup ---
+            function init() {
+                // Add all event listeners
+                addTrackBtn.addEventListener('click', showAddTrackModal);
+                addNodeBtn.addEventListener('click', showAddNodeModal);
+                showJsonBtn.addEventListener('click', handleShowJSON);
+                saveJsonBtn.addEventListener('click', handleSaveJSON);
+                loadJsonBtn.addEventListener('click', () => loadJsonInput.click());
+                loadJsonInput.addEventListener('change', handleLoadJSON);
+                newProjectBtn.addEventListener('click', showNewProjectModal);
+                
+                zoomInBtn.addEventListener('click', handleZoomIn);
+                zoomOutBtn.addEventListener('click', handleZoomOut);
+                editNodeBtn.addEventListener('click', handleEditNodeClick);
+                editTrackBtn.addEventListener('click', handleEditTrackClick);
+                kfAddKeyframeBtn.addEventListener('click', handleAddKeyframeClick);
+                kfAddPropertyBtn.addEventListener('click', handleAddPropertyClick);
+                kfEditPropertyBtn.addEventListener('click', handleEditPropertyClick);
+                kfEditKeyframeBtn.addEventListener('click', handleEditKeyframeClick);
+                kfCloseBtn.addEventListener('click', handleDeselect);
+                durationSetBtn.addEventListener('click', handleSetDuration);
+                
+                projectNameInput.addEventListener('change', (e) => {
+                    projectName = e.target.value || "Untitled Timeline";
+                    document.title = projectName;
+                });
+                
+                // Global click listeners for deselection
+                modalBackdrop.addEventListener('click', (e) => {
+                    if (e.target === modalBackdrop) closeModal();
+                });
+                
+                tracksContainer.addEventListener('click', (e) => {
+                   if (e.target === tracksContainer) handleDeselect(); 
+                });
+                
+                kfScrollContainer.addEventListener('click', (e) => {
+                    if (e.target === kfScrollContainer) {
+                        handlePropertyDeselect();
+                        handleKeyframeDeselect();
+                    }
+                });
+
+                // Initial render with dummy data
+                renderAll();
+            }
+            
+            // Run the app
+            init();
+        });
+    </script>
+
+</body>
+</html>
